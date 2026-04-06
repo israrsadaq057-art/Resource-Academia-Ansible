@@ -1,0 +1,8 @@
+Device,Model,Quantity,Location,IP Address,Notes
+PBX Server,Dell PowerEdge R350,1,Basement MDF,10.10.50.10,Asterisk/3CX
+SIP Trunk,Telekom SIP,1,ISP,External,30 channels
+IP Phone,Yealink T46S,100,All Apartments,10.10.50.101-200,PoE
+IP Phone,Yealink T48S,1,Reception,10.10.50.100,Operator
+IP Phone,Yealink T41S,3,Security/MDF/Rooftop,10.10.50.201-203,Emergency
+PoE Switch,Cisco Catalyst 9200-24P,5,Each Floor,10.10.50.11-15,For phones
+Headset,Plantronics,20,Staff,USB,Call center quality

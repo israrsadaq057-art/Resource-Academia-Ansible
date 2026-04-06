@@ -1,0 +1,129 @@
+# ============================================================================
+# AL-MARKAZ TOWER - ASTERISK PBX CONFIGURATION
+# Version: 1.0
+# Date: 2024
+# Engineer: Israr Sadaq (CCNA, CCNP)
+# ============================================================================
+
+# ============================== SIP CONFIGURATION ==============================
+# File: /etc/asterisk/sip.conf
+
+[general]
+context=public
+allowoverlap=no
+udpbindaddr=0.0.0.0:5060
+tcpenable=no
+tcpbindaddr=0.0.0.0:5060
+transport=udp
+srvlookup=yes
+language=de
+
+# ============================== SIP TRUNK (ISP) ==============================
+[isp-trunk]
+type=peer
+host=sip.provider.de
+username=almarkaz_trunk
+secret=AlMarkazTrunk2024
+fromuser=almarkaz
+fromdomain=sip.provider.de
+context=from-trunk
+insecure=port,invite
+dtmfmode=rfc2833
+disallow=all
+allow=alaw
+allow=ulaw
+qualify=yes
+
+# ============================== EXTENSION TEMPLATE ==============================
+[apartment-template](!)
+type=friend
+host=dynamic
+context=internal
+qualify=yes
+nat=force_rport,comedia
+dtmfmode=rfc2833
+disallow=all
+allow=alaw
+allow=ulaw
+directmedia=no
+mailbox=default
+
+# ============================== FLOOR 1 EXTENSIONS ==============================
+[101](apartment-template)
+username=101
+secret=Apartment101@2024
+callerid="Apartment 1A - Living Room" <101>
+
+[102](apartment-template)
+username=102
+secret=Apartment102@2024
+callerid="Apartment 1A - Bedroom" <102>
+
+[103](apartment-template)
+username=103
+secret=Apartment103@2024
+callerid="Apartment 1A - Office" <103>
+
+[104](apartment-template)
+username=104
+secret=Apartment104@2024
+callerid="Apartment 1B - Living Room" <104>
+
+[105](apartment-template)
+username=105
+secret=Apartment105@2024
+callerid="Apartment 1B - Bedroom" <105>
+
+# ... (continue for all 100 extensions)
+
+# ============================== DIAL PLAN ==============================
+# File: /etc/asterisk/extensions.conf
+
+[globals]
+TRUNK=isp-trunk
+TRUNK_MSD=1
+
+[internal]
+; Internal calls (free between apartments)
+exten => _1XX,1,Dial(SIP/${EXTEN},30)
+exten => _1XX,n,Voicemail(${EXTEN}@default)
+exten => _1XX,n,Hangup
+
+exten => _2XX,1,Dial(SIP/${EXTEN},30)
+exten => _2XX,n,Voicemail(${EXTEN}@default)
+
+exten => _3XX,1,Dial(SIP/${EXTEN},30)
+exten => _3XX,n,Voicemail(${EXTEN}@default)
+
+exten => _4XX,1,Dial(SIP/${EXTEN},30)
+exten => _4XX,n,Voicemail(${EXTEN}@default)
+
+exten => _5XX,1,Dial(SIP/${EXTEN},30)
+exten => _5XX,n,Voicemail(${EXTEN}@default)
+
+; Reception
+exten => 100,1,Dial(SIP/100,30)
+exten => 100,n,Voicemail(100@default)
+
+; Security
+exten => 102,1,Dial(SIP/102,30)
+exten => 103,1,Dial(SIP/103,30)
+
+; Emergency
+exten => 112,1,Dial(SIP/${EXTEN},30)
+exten => 112,n,Hangup
+
+[from-trunk]
+; Incoming call - ask for extension
+exten => s,1,Answer()
+exten => s,n,Background(welcome)
+exten => s,n,WaitExten(10)
+
+; Redirect to extension
+exten => _XXX,1,Dial(SIP/${EXTEN},30)
+exten => _XXX,n,Hangup
+
+[outgoing]
+; Outgoing calls (0 + number)
+exten => _0.,1,Dial(SIP/${EXTEN:1}@${TRUNK},30)
+exten => _0.,n,Hangup
