@@ -1,0 +1,39 @@
+﻿---
+- name: "💾 BACKUP ALL NETWORK DEVICES"
+  hosts: network_devices
+  gather_facts: no
+
+  vars:
+    backup_dir: "./backups"
+    timestamp: "{{ ansible_date_time.date }}_{{ ansible_date_time.time | replace(':', '-') }}"
+
+  tasks:
+    - name: Create backup directory
+      file:
+        path: "{{ backup_dir }}"
+        state: directory
+      delegate_to: localhost
+
+    - name: Fetch running configuration from Cisco devices
+      cisco.ios.ios_command:
+        commands:
+          - show running-config
+      register: running_config
+      when: ansible_network_os == 'ios'
+
+    - name: Fetch running configuration from ASA
+      cisco.asa.asa_command:
+        commands:
+          - show running-config
+      register: running_config
+      when: ansible_network_os == 'asa'
+
+    - name: Save configuration to file
+      copy:
+        content: "{{ running_config.stdout[0] }}"
+        dest: "{{ backup_dir }}/{{ inventory_hostname }}_{{ timestamp }}.cfg"
+      delegate_to: localhost
+
+    - name: Display backup info
+      debug:
+        msg: "✅ Backup saved: {{ backup_dir }}/{{ inventory_hostname }}_{{ timestamp }}.cfg"

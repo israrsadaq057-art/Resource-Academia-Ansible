@@ -1,0 +1,180 @@
+﻿---
+- name: "🔥 RESOURCE ACADEMIA - FIREWALL AUTOMATION"
+  hosts: firewall
+  gather_facts: no
+  vars_files:
+    - ../group_vars/all.yml
+
+  tasks:
+    # ============================================
+    # BASIC CONFIGURATION
+    # ============================================
+    - name: Set hostname
+      cisco.asa.asa_config:
+        lines:
+          - hostname FW-ResourceAcademia
+
+    - name: Configure domain name
+      cisco.asa.asa_config:
+        lines:
+          - domain-name {{ domain_name }}
+
+    # ============================================
+    # INTERFACE CONFIGURATION
+    # ============================================
+    - name: Configure outside interface
+      cisco.asa.asa_config:
+        lines:
+          - interface gigabitethernet0/0
+          - nameif outside
+          - security-level 0
+          - ip address dhcp
+          - no shutdown
+          - exit
+
+    - name: Configure inside interface
+      cisco.asa.asa_config:
+        lines:
+          - interface gigabitethernet0/1
+          - nameif inside
+          - security-level 100
+          - ip address 10.10.0.1 255.255.240.0
+          - no shutdown
+          - exit
+
+    - name: Configure guest interface
+      cisco.asa.asa_config:
+        lines:
+          - interface gigabitethernet0/2
+          - nameif guest
+          - security-level 50
+          - ip address 172.16.0.1 255.255.0.0
+          - no shutdown
+          - exit
+
+    # ============================================
+    # DNS FILTERING (Adult Content Blocking)
+    # ============================================
+    - name: Configure DNS filtering
+      cisco.asa.asa_config:
+        lines:
+          - dns server-group DefaultDNS
+          - name-server {{ dns_servers[0] }}
+          - name-server {{ dns_servers[1] }}
+          - exit
+
+    # ============================================
+    # ADMIN ACL (Principle of Least Privilege)
+    # ============================================
+    - name: Create ADMIN ACL rules
+      cisco.asa.asa_config:
+        lines:
+          - "access-list ADMIN_ACL extended permit udp 10.10.10.0 255.255.255.0 any eq 53"
+          - "access-list ADMIN_ACL extended permit udp 10.10.10.0 255.255.255.0 any eq 123"
+          - "access-list ADMIN_ACL extended permit icmp 10.10.10.0 255.255.255.0 any"
+          - "access-list ADMIN_ACL extended permit tcp 10.10.10.0 255.255.255.0 any eq 80"
+          - "access-list ADMIN_ACL extended permit tcp 10.10.10.0 255.255.255.0 any eq 443"
+          - "access-list ADMIN_ACL extended permit tcp 10.10.10.0 255.255.255.0 any eq 22"
+          - "access-list ADMIN_ACL extended permit tcp 10.10.10.0 255.255.255.0 any eq 25"
+          - "access-list ADMIN_ACL extended permit tcp 10.10.10.0 255.255.255.0 any eq 587"
+          - "access-list ADMIN_ACL extended permit tcp 10.10.10.0 255.255.255.0 any eq 993"
+          - "access-list ADMIN_ACL extended permit udp 10.10.10.0 255.255.255.0 any eq 1194"
+          - "access-list ADMIN_ACL extended deny tcp 10.10.10.0 255.255.255.0 any eq 23 log"
+          - "access-list ADMIN_ACL extended deny tcp 10.10.10.0 255.255.255.0 any eq 21 log"
+
+    # ============================================
+    # STUDENT ACL (Educational Only)
+    # ============================================
+    - name: Create STUDENT ACL rules
+      cisco.asa.asa_config:
+        lines:
+          - "access-list STUDENT_ACL extended permit udp 10.10.30.0 255.255.255.0 any eq 53"
+          - "access-list STUDENT_ACL extended permit tcp 10.10.30.0 255.255.255.0 any eq 80"
+          - "access-list STUDENT_ACL extended permit tcp 10.10.30.0 255.255.255.0 any eq 443"
+          - "access-list STUDENT_ACL extended deny tcp 10.10.30.0 255.255.255.0 any eq 443 log"
+          - "access-list STUDENT_ACL extended deny udp 10.10.30.0 255.255.255.0 any range 27000 27050 log"
+
+    # ============================================
+    # GUEST ACL (Isolated)
+    # ============================================
+    - name: Create GUEST ACL rules
+      cisco.asa.asa_config:
+        lines:
+          - "access-list GUEST_ACL extended permit udp 172.16.0.0 255.255.0.0 any eq 53"
+          - "access-list GUEST_ACL extended permit tcp 172.16.0.0 255.255.0.0 any eq 80"
+          - "access-list GUEST_ACL extended permit tcp 172.16.0.0 255.255.0.0 any eq 443"
+          - "access-list GUEST_ACL extended deny ip 172.16.0.0 255.255.0.0 10.0.0.0 255.0.0.0 log"
+
+    # ============================================
+    # APPLY ACLS TO INTERFACES
+    # ============================================
+    - name: Apply ACLs to interfaces
+      cisco.asa.asa_config:
+        lines:
+          - access-group ADMIN_ACL in interface inside
+          - access-group STUDENT_ACL in interface inside
+          - access-group GUEST_ACL in interface guest
+
+    # ============================================
+    # NAT CONFIGURATION
+    # ============================================
+    - name: Configure NAT
+      cisco.asa.asa_config:
+        lines:
+          - object network SCHOOL_NETWORK
+          - subnet 10.10.0.0 255.255.240.0
+          - nat (inside,outside) source dynamic any interface
+          - exit
+          - object network GUEST_NETWORK
+          - subnet 172.16.0.0 255.255.0.0
+          - nat (guest,outside) source dynamic any interface
+          - exit
+
+    # ============================================
+    # DEFAULT ROUTE
+    # ============================================
+    - name: Configure default route
+      cisco.asa.asa_config:
+        lines:
+          - route outside 0.0.0.0 0.0.0.0 dhcp
+
+    # ============================================
+    # LOGGING CONFIGURATION
+    # ============================================
+    - name: Configure syslog
+      cisco.asa.asa_config:
+        lines:
+          - logging enable
+          - logging host inside {{ syslog_server }}
+          - logging trap informational
+
+    # ============================================
+    # SSH MANAGEMENT
+    # ============================================
+    - name: Configure SSH access
+      cisco.asa.asa_config:
+        lines:
+          - crypto key generate rsa modulus 2048
+          - ssh 10.10.0.0 255.255.240.0 inside
+          - ssh version 2
+          - ssh timeout 30
+          - aaa authentication ssh console LOCAL
+
+    # ============================================
+    # SAVE CONFIGURATION
+    # ============================================
+    - name: Save configuration
+      cisco.asa.asa_command:
+        commands:
+          - write memory
+
+    - name: Display completion message
+      debug:
+        msg: |
+          ✅ FIREWALL CONFIGURATION COMPLETE!
+          📍 Hostname: FW-ResourceAcademia
+          🌐 Outside IP: DHCP
+          🏠 Inside IP: 10.10.0.1/20
+          👥 Guest IP: 172.16.0.1/16
+          📋 ACL Rules: ADMIN (12), STUDENT (5), GUEST (4)
+          🔒 DNS Filtering: Active (1.1.1.3)

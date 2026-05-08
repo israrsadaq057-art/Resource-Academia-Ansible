@@ -1,0 +1,88 @@
+﻿---
+- name: "🔌 RESOURCE ACADEMIA - SWITCH AUTOMATION"
+  hosts: all_switches
+  gather_facts: no
+  vars_files:
+    - ../group_vars/all.yml
+
+  tasks:
+    # ============================================
+    # CREATE VLANS
+    # ============================================
+    - name: Create VLANs on switches
+      cisco.ios.ios_vlan:
+        vlan_id: "{{ item.id }}"
+        name: "{{ item.name }}"
+        state: present
+      loop: "{{ vlans }}"
+
+    # ============================================
+    # CONFIGURE MANAGEMENT INTERFACE
+    # ============================================
+    - name: Configure management VLAN interface
+      cisco.ios.ios_config:
+        lines:
+          - interface vlan {{ management_vlan }}
+          - ip address {{ ansible_host }} 255.255.255.0
+          - no shutdown
+      when: device_role != "access"
+
+    # ============================================
+    # CONFIGURE ACCESS PORTS (FOR ACCESS SWITCHES)
+    # ============================================
+    - name: Configure access ports for end devices
+      cisco.ios.ios_config:
+        lines:
+          - interface range GigabitEthernet1/0/1-48
+          - switchport mode access
+          - switchport access vlan {{ vlan_access }}
+          - switchport port-security
+          - switchport port-security maximum 2
+          - switchport port-security violation shutdown
+          - spanning-tree portfast
+          - no shutdown
+      when: vlan_access is defined
+
+    # ============================================
+    # CONFIGURE TRUNK PORTS (FOR DISTRIBUTION)
+    # ============================================
+    - name: Configure trunk uplinks
+      cisco.ios.ios_config:
+        lines:
+          - interface GigabitEthernet1/0/48
+          - description Uplink_to_CORE
+          - switchport mode trunk
+          - switchport trunk allowed vlan {{ vlan_list | join(',') }}
+          - no shutdown
+      when: vlan_list is defined
+
+    # ============================================
+    # CONFIGURE NTP
+    # ============================================
+    - name: Configure NTP servers
+      cisco.ios.ios_config:
+        lines:
+          - ntp server {{ item }}
+      loop: "{{ ntp_servers }}"
+
+    # ============================================
+    # CONFIGURE SNMP
+    # ============================================
+    - name: Configure SNMP
+      cisco.ios.ios_config:
+        lines:
+          - snmp-server community {{ snmp_community }} ro
+          - snmp-server location "{{ building | default('Unknown') }}"
+          - snmp-server enable traps
+
+    # ============================================
+    # SAVE CONFIGURATION
+    # ============================================
+    - name: Save configuration
+      cisco.ios.ios_command:
+        commands:
+          - write memory
+
+    - name: Display completion
+      debug:
+        msg: "✅ Switch {{ inventory_hostname }} configured successfully"

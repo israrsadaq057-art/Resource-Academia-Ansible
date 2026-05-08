@@ -1,0 +1,33 @@
+﻿---
+# Global variables for all devices
+ntp_servers:
+  - 0.de.pool.ntp.org
+  - 1.de.pool.ntp.org
+  - 2.de.pool.ntp.org
+
+dns_servers:
+  - 1.1.1.3
+  - 1.0.0.3
+
+domain_name: resource-academia.local
+timezone: CET
+
+# VLAN Configuration
+vlans:
+  - { id: 10, name: ADMINISTRATION, subnet: "10.10.10.0/24" }
+  - { id: 20, name: FACULTY, subnet: "10.10.20.0/24" }
+  - { id: 30, name: STUDENTS, subnet: "10.10.30.0/24" }
+  - { id: 40, name: IT-MANAGEMENT, subnet: "10.10.40.0/24" }
+  - { id: 50, name: LIBRARY, subnet: "10.10.50.0/24" }
+  - { id: 60, name: COMPUTER-LABS, subnet: "10.10.60.0/24" }
+  - { id: 70, name: PRINTERS, subnet: "10.10.70.0/24" }
+  - { id: 80, name: CCTV, subnet: "10.10.80.0/24" }
+  - { id: 90, name: GUEST-WIFI, subnet: "172.16.0.0/16" }
+  - { id: 99, name: MANAGEMENT, subnet: "10.99.0.0/24" }
+
+management_vlan: 99
+mgmt_gateway: 10.99.0.1
+
+# Monitoring
+syslog_server: 10.10.40.50
+snmp_community: ResourceAcademiaMonitoring

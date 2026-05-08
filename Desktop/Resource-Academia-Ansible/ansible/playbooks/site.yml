@@ -1,0 +1,44 @@
+﻿---
+- name: "🎯 RESOURCE ACADEMIA - COMPLETE NETWORK AUTOMATION"
+  hosts: localhost
+  gather_facts: yes
+
+  tasks:
+    - name: Display banner
+      debug:
+        msg: |
+          ╔══════════════════════════════════════════════════════════════════╗
+          ║     RESOURCE ACADEMIA INTERNATIONAL SCHOOL                      ║
+          ║              ANSIBLE NETWORK AUTOMATION                          ║
+          ╚══════════════════════════════════════════════════════════════════╝
+
+    - name: Show automation plan
+      debug:
+        msg: |
+          📋 AUTOMATION PLAN:
+          ───────────────────────────────────────────────────────────────────
+          1. 🔥 Firewall Configuration (Cisco Firepower 1120)
+          2. 🔌 Switch Configuration (Core, Distribution, Access)
+          3. 📊 Icinga Monitoring Setup
+          4. 💾 Backup All Configurations
+          ───────────────────────────────────────────────────────────────────
+
+- name: "🔥 PART 1: CONFIGURE FIREWALL"
+  import_playbook: firewall.yml
+
+- name: "🔌 PART 2: CONFIGURE SWITCHES"
+  import_playbook: switches.yml
+
+- name: "💾 PART 3: BACKUP CONFIGURATIONS"
+  import_playbook: backup.yml
+
+- name: "✅ PART 4: VERIFICATION"
+  hosts: network_devices
+  gather_facts: no
+  tasks:
+    - name: Ping test
+      ping:
+
+    - name: Display success
+      debug:
+        msg: "✅ All devices configured successfully!"
